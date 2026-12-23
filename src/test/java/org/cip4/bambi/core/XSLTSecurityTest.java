@@ -17,26 +17,27 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.Source;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
-import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.cip4.bambi.BambiTestCaseBase;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.xml.sax.InputSource;
 
-import net.sf.saxon.lib.FeatureKeys;
 import net.sf.saxon.TransformerFactoryImpl;
+import net.sf.saxon.lib.FeatureKeys;
 
-public class XSLTSecurityTest
+public class XSLTSecurityTest extends BambiTestCaseBase
 {
 	private static final Log log = LogFactory.getLog(XSLTSecurityTest.class);
 	private static final String ENTITY_EXPANSION_LIMIT_VALUE = "32";
@@ -48,15 +49,18 @@ public class XSLTSecurityTest
 	private SecureStylesheetURIResolver resolver;
 	private String baseSystemId;
 
+	@Override
 	@Before
 	public void setUp() throws Exception
 	{
+		super.setUp();
 		rootDir = Files.createTempDirectory("bambi-xslt-root-");
 		outsideDir = Files.createTempDirectory("bambi-xslt-outside-");
 		resolver = new SecureStylesheetURIResolver(rootDir.toFile());
 		baseSystemId = rootDir.resolve("main.xsl").toUri().toString();
 	}
 
+	@Override
 	@After
 	public void tearDown() throws Exception
 	{
