@@ -84,6 +84,8 @@ import java.io.IOException;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.cip4.bambi.BambiTestCase;
 import org.cip4.bambi.core.AbstractDevice;
 import org.cip4.bambi.core.BambiNSExtension;
@@ -140,6 +142,8 @@ import jakarta.mail.MessagingException;
  */
 public class QueueProcessorTest extends BambiTestCase
 {
+	private static final Log log = LogFactory.getLog(QueueProcessorTest.class);
+
 	String queueEntryId = "qe_130102_112609938_007349";
 	Lock sequential = new ReentrantLock();
 

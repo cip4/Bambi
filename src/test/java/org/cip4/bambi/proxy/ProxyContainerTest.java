@@ -77,6 +77,8 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.IOException;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.cip4.bambi.BambiTestCase;
 import org.cip4.bambi.BambiTestHelper;
 import org.cip4.bambi.core.MultiDeviceProperties;
@@ -108,6 +110,8 @@ import org.junit.Test;
 
 public class ProxyContainerTest extends BambiTestCase
 {
+	private static final Log log = LogFactory.getLog(ProxyContainerTest.class);
+
 
 	public ProxyContainerTest()
 	{

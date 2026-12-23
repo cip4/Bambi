@@ -72,6 +72,12 @@ package org.cip4.bambi;
 import static org.mockito.Mockito.spy;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -95,6 +101,7 @@ import org.cip4.jdflib.resource.process.JDFContact;
 import org.cip4.jdflib.resource.process.JDFExposedMedia;
 import org.cip4.jdflib.resource.process.JDFMedia;
 import org.cip4.jdflib.resource.process.JDFPerson;
+import org.cip4.jdflib.util.FileUtil;
 import org.cip4.jdflib.util.JDFDate;
 import org.cip4.jdflib.util.StringUtil;
 import org.cip4.jdflib.util.xml.XSLTransformHelper;
@@ -110,6 +117,11 @@ import org.junit.Before;
  */
 public abstract class BambiTestCaseBase
 {
+	private static final Log log = LogFactory.getLog(BambiTestCaseBase.class);
+	private static final String TEST_PROCESS_DIR_PREFIX = "bambi-testproc-";
+	private static final long STALE_TEST_DIR_AGE_MILLIS = 60L * 60L * 1000L;
+	private static final AtomicBoolean STALE_CLEANUP_RAN = new AtomicBoolean(false);
+
 	/**
 	 *
 	 */
@@ -145,7 +157,15 @@ public abstract class BambiTestCaseBase
 	}
 
 	protected static final String sm_dirTestData = getTestDataDir();
-	protected static final String sm_dirTestDataTemp = sm_dirTestData + "temp" + File.separator;
+	protected static final String sm_dirTestDataTempBase = sm_dirTestData + "temp" + File.separator;
+	private static final String PROCESS_TEMP_DIR_NAME = buildProcessTempDirName();
+	protected static final String sm_dirTestDataTemp = sm_dirTestDataTempBase + PROCESS_TEMP_DIR_NAME + File.separator;
+
+	static
+	{
+		cleanupStaleProcessTempDirectoriesOnce();
+		prepareProcessTempDir();
+	}
 
 	private static String getTestDataDir()
 	{
@@ -230,7 +250,6 @@ public abstract class BambiTestCaseBase
 	protected String author;
 	protected String senderID;
 	protected long mem;
-	protected Log log;
 	private boolean bTestNetwork;
 
 	/**
@@ -247,8 +266,7 @@ public abstract class BambiTestCaseBase
 		agentVersion = JDFAudit.getStaticAgentVersion();
 		author = JDFAudit.getStaticAuthor();
 		mem = getCurrentMem();
-		log = LogFactory.getLog(getClass());
-		new File(sm_dirTestDataTemp).mkdirs();
+		prepareProcessTempDir();
 		new XSLTransformHelper(KElement.createRoot("a"), null);
 	}
 
@@ -355,6 +373,70 @@ public abstract class BambiTestCaseBase
 	public boolean isTestNetwork()
 	{
 		return bTestNetwork;
+	}
+
+	static String getTempBaseDirForTest()
+	{
+		return sm_dirTestDataTempBase;
+	}
+
+	static String getProcessDirPrefixForTest()
+	{
+		return TEST_PROCESS_DIR_PREFIX;
+	}
+
+	static void cleanupStaleProcessTempDirectoriesForTest(final Path basePath, final long nowMillis)
+	{
+		cleanupStaleProcessTempDirectories(basePath, nowMillis);
+	}
+
+	private static String buildProcessTempDirName()
+	{
+		final ProcessHandle current = ProcessHandle.current();
+		final long pid = current.pid();
+		final long startMillis = current.info().startInstant().map(Instant::toEpochMilli).orElse(System.currentTimeMillis());
+		return TEST_PROCESS_DIR_PREFIX + pid + "-" + startMillis;
+	}
+
+	private static void prepareProcessTempDir()
+	{
+		final File tempDir = new File(sm_dirTestDataTemp);
+		if (!tempDir.exists() && !tempDir.mkdirs())
+		{
+			log.warn("Could not create test temp directory: " + tempDir.getAbsolutePath());
+		}
+	}
+
+	private static void cleanupStaleProcessTempDirectoriesOnce()
+	{
+		if (STALE_CLEANUP_RAN.compareAndSet(false, true))
+		{
+			cleanupStaleProcessTempDirectories(new File(sm_dirTestDataTempBase).toPath(), System.currentTimeMillis());
+		}
+	}
+
+	private static void cleanupStaleProcessTempDirectories(final Path basePath, final long nowMillis)
+	{
+		if (basePath == null || !Files.isDirectory(basePath, LinkOption.NOFOLLOW_LINKS))
+		{
+			return;
+		}
+		try
+		{
+			final long modified = Files.getLastModifiedTime(basePath, LinkOption.NOFOLLOW_LINKS).toMillis();
+			if (nowMillis - modified <= STALE_TEST_DIR_AGE_MILLIS)
+			{
+				return;
+			}
+			if (!FileUtil.deleteAll(basePath.toFile()) && Files.exists(basePath, LinkOption.NOFOLLOW_LINKS))
+			{
+				log.warn("Failed to delete stale test temp dir base: " + basePath);
+			}
+		}
+		catch (final IOException ex)
+		{
+			log.warn("Could not clean stale temp base directory " + basePath, ex);
+		}
 	}
 
 }

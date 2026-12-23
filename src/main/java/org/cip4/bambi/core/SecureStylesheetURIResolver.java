@@ -39,10 +39,11 @@
 package org.cip4.bambi.core;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import javax.xml.transform.Source;
 import javax.xml.transform.TransformerException;
@@ -51,22 +52,19 @@ import javax.xml.transform.stream.StreamSource;
 
 public class SecureStylesheetURIResolver implements URIResolver
 {
-	private final String rootDirCanonicalPath;
-	private final String rootDirCanonicalPathWithSeparator;
+	private final Path rootDirRealPath;
 	private final URI rootDirURI;
 
 	public SecureStylesheetURIResolver(final File rootDir)
 	{
 		try
 		{
-			final File canonicalRootDir = rootDir.getCanonicalFile();
-			rootDirCanonicalPath = canonicalRootDir.getPath();
-			rootDirCanonicalPathWithSeparator = rootDirCanonicalPath.endsWith(File.separator) ? rootDirCanonicalPath : rootDirCanonicalPath + File.separator;
-			rootDirURI = canonicalRootDir.toURI();
+			rootDirRealPath = rootDir.toPath().toRealPath().normalize();
+			rootDirURI = rootDirRealPath.toUri();
 		}
 		catch (final IOException x)
 		{
-			throw new IllegalArgumentException("Could not canonicalize stylesheet root directory: " + rootDir, x);
+			throw new IllegalArgumentException("Could not resolve stylesheet root directory: " + rootDir, x);
 		}
 	}
 
@@ -83,23 +81,32 @@ public class SecureStylesheetURIResolver implements URIResolver
 				throw new TransformerException("Blocked stylesheet reference with non-file scheme for href: " + href);
 			}
 
-			final File resolvedFile = new File(resolvedURI).getCanonicalFile();
-			final String resolvedCanonicalPath = resolvedFile.getPath();
-			if (!resolvedCanonicalPath.equals(rootDirCanonicalPath) && !resolvedCanonicalPath.startsWith(rootDirCanonicalPathWithSeparator))
+			final Path resolvedPath = Path.of(resolvedURI).normalize();
+			if (!resolvedPath.startsWith(rootDirRealPath))
 			{
 				throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);
 			}
 
-			if (!resolvedFile.exists() || !resolvedFile.isFile())
+			if (!Files.exists(resolvedPath) || !Files.isRegularFile(resolvedPath))
 			{
 				throw new TransformerException("Stylesheet include/import not found for href: " + href);
 			}
 
-			final StreamSource source = new StreamSource(new FileInputStream(resolvedFile));
-			source.setSystemId(resolvedFile.toURI().toString());
+			final Path resolvedRealPath = resolvedPath.toRealPath().normalize();
+			if (!resolvedRealPath.startsWith(rootDirRealPath))
+			{
+				throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);
+			}
+
+			final StreamSource source = new StreamSource(Files.newInputStream(resolvedRealPath));
+			source.setSystemId(resolvedRealPath.toUri().toString());
 			return source;
 		}
-		catch (final IOException | URISyntaxException x)
+		catch (final TransformerException x)
+		{
+			throw x;
+		}
+		catch (final IOException | URISyntaxException | IllegalArgumentException x)
 		{
 			throw new TransformerException("Could not resolve stylesheet reference for href: " + href, x);
 		}

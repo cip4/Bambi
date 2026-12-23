@@ -50,6 +50,8 @@ import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.cip4.bambi.BambiTestCaseBase;
 import org.cip4.bambi.core.messaging.IMessageHandler;
 import org.cip4.bambi.core.messaging.JMFHandler;
@@ -69,6 +71,8 @@ import org.junit.Test;
 
 public class RootDeviceTest extends BambiTestCaseBase
 {
+	private static final Log log = LogFactory.getLog(RootDeviceTest.class);
+
 
 	@Test
 	public void testToString()

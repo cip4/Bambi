@@ -44,6 +44,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.cip4.bambi.BambiTestCaseBase;
 import org.cip4.jdflib.core.AttributeName;
 import org.cip4.jdflib.core.ElementName;
@@ -60,6 +62,8 @@ import org.junit.Test;
  */
 public class MessageFiFoTest extends BambiTestCaseBase
 {
+	private static final Log log = LogFactory.getLog(MessageFiFoTest.class);
+
 	/**
 	 *
 	 */
