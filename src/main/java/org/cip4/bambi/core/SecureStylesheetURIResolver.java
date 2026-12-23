@@ -82,9 +82,18 @@ public class SecureStylesheetURIResolver implements URIResolver
 			}
 
 			final Path resolvedPath = Path.of(resolvedURI).normalize();
+			Path resolvedRealPath = null;
 			if (!resolvedPath.startsWith(rootDirRealPath))
 			{
-				throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);
+				if (!Files.exists(resolvedPath))
+				{
+					throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);
+				}
+				resolvedRealPath = resolvedPath.toRealPath().normalize();
+				if (!resolvedRealPath.startsWith(rootDirRealPath))
+				{
+					throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);
+				}
 			}
 
 			if (!Files.exists(resolvedPath) || !Files.isRegularFile(resolvedPath))
@@ -92,7 +101,10 @@ public class SecureStylesheetURIResolver implements URIResolver
 				throw new TransformerException("Stylesheet include/import not found for href: " + href);
 			}
 
-			final Path resolvedRealPath = resolvedPath.toRealPath().normalize();
+			if (resolvedRealPath == null)
+			{
+				resolvedRealPath = resolvedPath.toRealPath().normalize();
+			}
 			if (!resolvedRealPath.startsWith(rootDirRealPath))
 			{
 				throw new TransformerException("Blocked stylesheet reference outside allowed directory for href: " + href);

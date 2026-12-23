@@ -7,6 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -160,6 +161,54 @@ public class XSLTSecurityTest extends BambiTestCaseBase
 		final Exception ex = assertThrows(Exception.class, () -> resolver.resolve("escape-link.xsl", baseSystemId));
 		logBlockedAttempt("Directory traversal symlink", ex);
 		assertMessageContains(ex, "outside allowed directory", "blocked");
+	}
+
+	/**
+	 * Positive case: base systemId may point to a symlinked root path (for example
+	 * macOS temp aliases).
+	 * Expected: include inside allowed root is still permitted after real-path
+	 * verification.
+	 */
+	@Test
+	public void testLegitimateRequestAllowed_WithSymlinkBasePath() throws Exception
+	{
+		final Path include = rootDir.resolve("safe-include.xsl");
+		Files.writeString(include, "<?xml version=\"1.0\"?><xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+				+ "<xsl:template name=\"included\">safe</xsl:template></xsl:stylesheet>");
+
+		final Path symlinkParent = Files.createTempDirectory("bambi-xslt-base-link-parent-");
+		final Path symlinkRoot = symlinkParent.resolve("root-link");
+		try
+		{
+			Files.createSymbolicLink(symlinkRoot, rootDir);
+		}
+		catch (final UnsupportedOperationException | SecurityException x)
+		{
+			deleteTree(symlinkParent);
+			Assume.assumeTrue("Symlinks not supported in this test environment: " + x.getMessage(), false);
+		}
+		catch (final IOException x)
+		{
+			deleteTree(symlinkParent);
+			Assume.assumeTrue("Symlink creation denied in this test environment: " + x.getMessage(), false);
+		}
+
+		try
+		{
+			baseSystemId = symlinkRoot.resolve("main.xsl").toUri().toString();
+			final String mainXsl = "<?xml version=\"1.0\"?>"
+					+ "<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+					+ "<xsl:include href=\"safe-include.xsl\"/>"
+					+ "<xsl:template match=\"/\"><out><xsl:call-template name=\"included\"/></out></xsl:template>" + "</xsl:stylesheet>";
+
+			final String output = transform(mainXsl, "<root/>");
+			assertTrue("Expected successful transform with symlink base path, got: " + output, output.contains("<out>safe</out>"));
+			assertEquals("Successful transform should not contain error marker", -1, output.toLowerCase().indexOf("error"));
+		}
+		finally
+		{
+			deleteTree(symlinkParent);
+		}
 	}
 
 	/**
