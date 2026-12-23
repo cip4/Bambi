@@ -12,3 +12,7 @@ ID_42
 config/
 foo
 JMFStore/
+
+# Ultralight & root build outputs
+/bin/
+.ultralight/
